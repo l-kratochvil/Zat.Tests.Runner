@@ -169,15 +169,15 @@ internal abstract class ScreenBase : IScreen
     /// <summary>
     /// Handles the commands and returns the key that interrupted the render.
     /// </summary>
+    /// <remarks>
+    /// A command fires when its key is released. Keys are read globally, so the commands work while the tested
+    /// application is in the foreground.
+    /// </remarks>
     /// <param name="renderCts">The <see cref="CancellationTokenSource"/> for the render operation.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The pressed key that interrupted the render.</returns>
+    /// <returns>The released key that interrupted the render.</returns>
     private async Task<VirtualKeyCode> HandleCommandsAsync(CancellationTokenSource renderCts, CancellationToken ct)
     {
-        VirtualKeyCode GetPressedKey() => Enum
-            .GetValues<VirtualKeyCode>()
-            .FirstOrDefault(this.inputSimulator.InputDeviceState.IsKeyDown);
-
         const int waitTimeMs = 10;
 
         // ReSharper disable once MethodSupportsCancellation
@@ -192,26 +192,27 @@ internal abstract class ScreenBase : IScreen
                 .OfType<ActionCommand>()
                 .ToDictionary(x => x.Key, x => x);
 
+            var keyReleaseWatcher = new KeyReleaseWatcher(
+                this.Commands.Select(command => command.Key),
+                this.inputSimulator.InputDeviceState.IsKeyDown);
+
             try
             {
                 while (!ct.IsCancellationRequested)
                 {
-                    var pressedKey = GetPressedKey();
-                    while (pressedKey == GetPressedKey()) // Wait for key release
+                    foreach (var releasedKey in keyReleaseWatcher.Poll())
                     {
-                        await Task.Delay(waitTimeMs, ct);
-                    }
+                        if (actionCommands.TryGetValue(releasedKey, out var actionCommand))
+                        {
+                            actionCommand.Action();
+                            continue;
+                        }
 
-                    if (actionCommands.TryGetValue(pressedKey, out var actionCommand))
-                    {
-                        actionCommand.Action();
-                        continue;
-                    }
-
-                    if (interruptionKeys.Contains(pressedKey))
-                    {
-                        await renderCts.CancelAsync();
-                        return pressedKey;
+                        if (interruptionKeys.Contains(releasedKey))
+                        {
+                            await renderCts.CancelAsync();
+                            return releasedKey;
+                        }
                     }
 
                     await Task.Delay(waitTimeMs, ct);
