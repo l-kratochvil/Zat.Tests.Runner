@@ -67,77 +67,91 @@ internal class RunTestScreen(
                 var table = new Table()
                     .HideHeaders()
                     .AddColumn(string.Empty);
-                this.state = new State();
-                this.state = new State();
-                this.state.Stopwatch.Restart();
+                var state = this.state = new State();
+                state.Stopwatch.Restart();
 
-                // ReSharper disable once MethodSupportsCancellation
-                var runTestTask = testRunnerEngine.RunTestAsync(
-                    testRunEntities: testRunConfigStore.SelectedTestEntities,
-                    config: new ITestRunnerEngine.Config(
-                        TestAssemblyDllPath: appPathsProvider.Files.MainAssemblyDll,
-                        IsDebug: testRunConfigStore.IsDebugModeEnabled ?? false,
-                        TestedRuntimeVersion: testRunConfigStore.RuntimeVersion,
-                        TestedHwAssemblyTypes: testRunConfigStore.HwAssemblyTypes,
-                        TestResultHandlers: [.. testResultHandlers, this]));
+                void OnTestRunStateChanged(TestRunState testRunState) => state.TestRunState = testRunState;
 
-                var promptResult = await ShowLiveDataAsync(
-                    table,
-                    this.state,
-                    async (table, data, ctx, ct) =>
-                    {
-                        while (true)
-                        {
-                            var sb = new StringBuilder();
-                            for (var i = 0; i < this.handledTestResults.Count; i++)
-                            {
-                                var testResult = this.handledTestResults[i];
-
-                                sb.AppendLine(string.Empty);
-                                var header = TextUtils.SafeFormat(
-                                    Resources.TestResultHeader_Format,
-                                    i + 1,
-                                    testResult.StartTime.UtcDateTime);
-                                var testType = testResult.TestedHwAssemblyType is { } testedHwAssemblyType
-                                    ? $"{testResult.TestType} · {testedHwAssemblyType}"
-                                    : testResult.TestType.ToString();
-                                sb.AppendLine(
-                                    $"[bold underline aqua]{$"{header} · {testType}".EscapeMarkup()}[/]");
-
-                                RenderNotRunSection(sb, testResult);
-                                RenderProblemsSection(sb, testResult);
-                                RenderSummarySection(sb, testResult);
-                            }
-
-                            table.Rows.Clear();
-                            table.AddRow(new Markup($@"{Resources.ElapsedTime}: {data.Stopwatch.Elapsed:hh\:mm\:ss}"));
-                            if (sb.Length > 0)
-                            {
-                                table.AddRow(new Markup(sb.ToString()));
-                            }
-
-                            ctx.Refresh();
-
-                            if (runTestTask.IsCompleted)
-                            {
-                                break;
-                            }
-
-                            await Task.Delay(100, ct);
-                        }
-                    },
-                    _ => RenderOutput.Default,
-                    ct);
-
-                if (promptResult is InterruptedShowPrompt interuptedShowPrompt)
+                testRunnerEngine.StateChanged += OnTestRunStateChanged;
+                try
                 {
-                    testRunnerEngine.StopTestRun();
-                    return interuptedShowPrompt;
+                    // ReSharper disable once MethodSupportsCancellation
+                    var runTestTask = testRunnerEngine.RunTestAsync(
+                        testRunEntities: testRunConfigStore.SelectedTestEntities,
+                        config: new ITestRunnerEngine.Config(
+                            TestAssemblyDllPath: appPathsProvider.Files.MainAssemblyDll,
+                            IsDebug: testRunConfigStore.IsDebugModeEnabled ?? false,
+                            TestedRuntimeVersion: testRunConfigStore.RuntimeVersion,
+                            TestedHwAssemblyTypes: testRunConfigStore.HwAssemblyTypes,
+                            TestResultHandlers: [.. testResultHandlers, this]));
+
+                    var promptResult = await ShowLiveDataAsync(
+                        table,
+                        state,
+                        async (table, data, ctx, ct) =>
+                        {
+                            while (true)
+                            {
+                                // Read before rendering: the engine reports Stopped before the run task completes,
+                                // so the last render shows it.
+                                var isRunCompleted = runTestTask.IsCompleted;
+
+                                var sb = new StringBuilder();
+                                for (var i = 0; i < this.handledTestResults.Count; i++)
+                                {
+                                    var testResult = this.handledTestResults[i];
+
+                                    sb.AppendLine(string.Empty);
+                                    var header = TextUtils.SafeFormat(
+                                        Resources.TestResultHeader_Format,
+                                        i + 1,
+                                        testResult.StartTime.UtcDateTime);
+                                    var testType = testResult.TestedHwAssemblyType is { } testedHwAssemblyType
+                                        ? $"{testResult.TestType} · {testedHwAssemblyType}"
+                                        : testResult.TestType.ToString();
+                                    sb.AppendLine(
+                                        $"[bold underline aqua]{$"{header} · {testType}".EscapeMarkup()}[/]");
+
+                                    RenderNotRunSection(sb, testResult);
+                                    RenderProblemsSection(sb, testResult);
+                                    RenderSummarySection(sb, testResult);
+                                }
+
+                                table.Rows.Clear();
+                                table.AddRow(new Markup(
+                                    $@"{Resources.ElapsedTime}: {data.Stopwatch.Elapsed:hh\:mm\:ss} · {FormatTestRunState(data.TestRunState)}"));
+                                if (sb.Length > 0)
+                                {
+                                    table.AddRow(new Markup(sb.ToString()));
+                                }
+
+                                ctx.Refresh();
+
+                                if (isRunCompleted)
+                                {
+                                    break;
+                                }
+
+                                await Task.Delay(100, ct);
+                            }
+                        },
+                        _ => RenderOutput.Default,
+                        ct);
+
+                    if (promptResult is InterruptedShowPrompt interuptedShowPrompt)
+                    {
+                        testRunnerEngine.StopTestRun();
+                        return interuptedShowPrompt;
+                    }
+
+                    await RenderTestRunOutcomeAsync(runTestTask);
+                }
+                finally
+                {
+                    testRunnerEngine.StateChanged -= OnTestRunStateChanged;
                 }
 
-                await RenderTestRunOutcomeAsync(runTestTask);
-
-                this.state.Stopwatch.Stop();
+                state.Stopwatch.Stop();
 
                 MarkupLine($"[aqua]{Resources.PressEnterToContinue_Message.EscapeMarkup()}[/]");
 
@@ -285,6 +299,15 @@ internal class RunTestScreen(
             $"{Resources.TestRunReport_Summary_Seconds.EscapeMarkup()}");
     }
 
+    private static string FormatTestRunState(TestRunState testRunState)
+        => testRunState switch
+        {
+            TestRunState.Running => Resources.TestRunState_Running.EscapeMarkup(),
+            TestRunState.Stopping => $"[yellow]{Resources.TestRunState_Stopping.EscapeMarkup()}[/]",
+            TestRunState.Stopped => Resources.TestRunState_Stopped.EscapeMarkup(),
+            _ => throw new ArgumentOutOfRangeException(nameof(testRunState)),
+        };
+
     private static string MakeLabel(string text)
         => $"[green]{text.EscapeMarkup()}:[/]";
 
@@ -313,7 +336,16 @@ internal class RunTestScreen(
 
     private class State
     {
+        // Written by the engine's thread, read by the render loop.
+        private volatile TestRunState testRunState;
+
         public Stopwatch Stopwatch { get; } = new();
+
+        public TestRunState TestRunState
+        {
+            get => this.testRunState;
+            set => this.testRunState = value;
+        }
     }
 
 }

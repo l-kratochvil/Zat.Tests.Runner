@@ -808,6 +808,33 @@ namespace Zat.Tests.Runner.TuiApp.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Running.
+        /// </summary>
+        public static string TestRunState_Running {
+            get {
+                return ResourceManager.GetString("TestRunState_Running", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Stopping….
+        /// </summary>
+        public static string TestRunState_Stopping {
+            get {
+                return ResourceManager.GetString("TestRunState_Stopping", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Stopped.
+        /// </summary>
+        public static string TestRunState_Stopped {
+            get {
+                return ResourceManager.GetString("TestRunState_Stopped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Unselected.
         /// </summary>
         public static string Unselected {

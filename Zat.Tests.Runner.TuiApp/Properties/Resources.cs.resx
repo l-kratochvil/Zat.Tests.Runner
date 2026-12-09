@@ -165,6 +165,15 @@
   <data name="Settings_CommandText" xml:space="preserve">
     <value>Nastavení</value>
   </data>
+  <data name="TestRunState_Running" xml:space="preserve">
+    <value>Běží</value>
+  </data>
+  <data name="TestRunState_Stopping" xml:space="preserve">
+    <value>Zastavuje se…</value>
+  </data>
+  <data name="TestRunState_Stopped" xml:space="preserve">
+    <value>Zastaveno</value>
+  </data>
   <data name="ElapsedTime" xml:space="preserve">
     <value>Uplynulý čas</value>
   </data>

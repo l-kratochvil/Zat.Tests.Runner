@@ -165,6 +165,15 @@
   <data name="Settings_CommandText" xml:space="preserve">
     <value>Settings</value>
   </data>
+  <data name="TestRunState_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="TestRunState_Stopping" xml:space="preserve">
+    <value>Stopping…</value>
+  </data>
+  <data name="TestRunState_Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
   <data name="ElapsedTime" xml:space="preserve">
     <value>Elapsed time</value>
   </data>
