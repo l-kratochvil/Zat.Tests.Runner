@@ -265,6 +265,57 @@ public class NUnitTestRunnerProxyTests
     }
 
     [Test]
+    public async Task RunTestsAsync__WhenTestFixtureOneTimeSetUpAddsAttachment__ThenEveryTestCaseShouldCarryIt()
+    {
+        // Given:
+        var unit = CreateUnit();
+        var testCases = GetTestCases(await DiscoverNet481TestsAsync(unit), OneTimeSetUpFailingTestFixturePath);
+
+        // When:
+        var result = await unit.RunTestsAsync(TestAssemblyNet481DllPath, testCases);
+
+        // Then:
+        Assert.That(
+            GetTestCaseResults(result).Select(x => x.TestAttachments.Select(a => (a.Description, Path.GetFileName(a.FilePath)))),
+            Has.All.EqualTo(new[]
+            {
+                (NUnitTestAssembly.Net481.OneTimeSetUpFailingFixture.AttachmentDescription,
+                    NUnitTestAssembly.Net481.OneTimeSetUpFailingFixture.AttachmentFileName),
+            }));
+    }
+
+    [Test]
+    public async Task RunTestsAsync__WhenTestFixtureOneTimeTearDownFails__ThenLastFinishedTestCaseShouldCarryItsFailureAndAttachment()
+    {
+        // Given:
+        var unit = CreateUnit();
+        var testCases = GetTestCases(await DiscoverNet481TestsAsync(unit), OneTimeTearDownFailingTestFixturePath);
+
+        // When:
+        var result = await unit.RunTestsAsync(TestAssemblyNet481DllPath, testCases);
+
+        // Then:
+        var testCaseResults = GetTestCaseResults(result);
+        var last = testCaseResults.Single(x => x.Id == nameof(NUnitTestAssembly.Net481.OneTimeTearDownFailingFixture.SecondTest));
+        var other = testCaseResults.Single(x => x != last);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(last.Status, Is.EqualTo(TestStatus.Passed));
+            Assert.That(last.Detail?.Message, Does.Contain(NUnitTestAssembly.Net481.OneTimeTearDownFailingFixture.ErrorReason));
+            Assert.That(last.Detail?.StackTrace, Is.Not.Empty);
+            Assert.That(
+                last.TestAttachments.Select(x => (x.Description, Path.GetFileName(x.FilePath))),
+                Is.EqualTo(new[]
+                {
+                    (NUnitTestAssembly.Net481.OneTimeTearDownFailingFixture.AttachmentDescription,
+                        NUnitTestAssembly.Net481.OneTimeTearDownFailingFixture.AttachmentFileName),
+                }));
+            Assert.That(other.Detail, Is.Null);
+            Assert.That(other.TestAttachments, Is.Empty);
+        }
+    }
+
+    [Test]
     public async Task RunTestsAsync__WhenTestFixtureIsIgnored__ThenShouldReportIgnoredAtTestFixture_AndInheritItInTestCases()
     {
         // Given:

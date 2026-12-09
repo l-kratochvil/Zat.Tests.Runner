@@ -12,16 +12,20 @@ using NUnitTestAssembly.Common;
 public class OneTimeTearDownFailingFixture
 {
     public const string ErrorReason = "ONE TIME TEARDOWN REASON";
+    public const string AttachmentDescription = "ONE TIME TEARDOWN ATTACHMENT";
+    public const string AttachmentFileName = "one-time-teardown.txt";
 
     /// <summary>
-    /// A failing one-time tear-down.
+    /// A failing one-time tear-down that attaches a file first.
     /// </summary>
     [OneTimeTearDown]
     public void OneTimeTearDown()
     {
+        var filePath = Path.Combine(TestContext.CurrentContext.WorkDirectory, AttachmentFileName);
+        File.WriteAllText(filePath, AttachmentDescription);
+        TestContext.AddTestAttachment(filePath, AttachmentDescription);
         throw new Exception(ErrorReason);
     }
-
 
     /// <summary>
     /// A test case that should pass.

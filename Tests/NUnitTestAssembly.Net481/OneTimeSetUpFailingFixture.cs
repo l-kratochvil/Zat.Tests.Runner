@@ -12,13 +12,18 @@ using NUnitTestAssembly.Common;
 public class OneTimeSetUpFailingFixture
 {
     public const string ErrorReason = "ONE TIME SETUP REASON";
+    public const string AttachmentDescription = "ONE TIME SETUP ATTACHMENT";
+    public const string AttachmentFileName = "one-time-setup.txt";
 
     /// <summary>
-    /// A failing one-time set-up.
+    /// A failing one-time set-up that attaches a file first.
     /// </summary>
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
+        var filePath = Path.Combine(TestContext.CurrentContext.WorkDirectory, AttachmentFileName);
+        File.WriteAllText(filePath, AttachmentDescription);
+        TestContext.AddTestAttachment(filePath, AttachmentDescription);
         throw new Exception(ErrorReason);
     }
 

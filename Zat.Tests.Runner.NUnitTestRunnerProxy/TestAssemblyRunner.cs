@@ -206,14 +206,67 @@ public sealed class TestAssemblyRunner : MarshalByRefObject
         }
     }
 
+    /// <summary>
+    /// Collects the test case results of <paramref name="testFixture"/>. A failure of the test fixture's one-time set
+    /// up or tear down is reported nowhere else, so it is carried by its test cases: one-time set up attachments go to
+    /// every test case it failed, and a one-time tear down failure with its attachments goes to the last finished test
+    /// case, whose status stays intact.
+    /// </summary>
     private static IEnumerable<TestCaseResult> CollectTestCaseResults(
         TestFixture testFixture, TestFilter testFilter, IReadOnlyDictionary<string, ITestResult> results)
     {
-        foreach (var testCase in testFixture.Tests.OfType<Test>().Where(testFilter.Pass))
+        var fixtureResult = FindResult(results, testFixture);
+        var testCases = testFixture.Tests
+            .OfType<Test>()
+            .Where(testFilter.Pass)
+            .Select(x => (TestCase: x, Result: FindResult(results, x)))
+            .ToArray();
+        var lastFinishedResult = testCases
+            .Select(static x => x.Result)
+            .OfType<ITestResult>()
+            .OrderByDescending(static x => x.EndTime)
+            .FirstOrDefault();
+
+        foreach (var (testCase, result) in testCases)
         {
-            yield return CreateTestCaseResult(GetTestCaseId(testCase), testCase, FindResult(results, testCase));
+            var testCaseResult = CreateTestCaseResult(GetTestCaseId(testCase), testCase, result);
+
+            yield return fixtureResult switch
+            {
+                { ResultState.Site: FailureSite.SetUp } when result?.ResultState.Site is FailureSite.Parent
+                    => CarryFixtureOutcome(testCaseResult, testCaseResult.Detail, fixtureResult),
+                { ResultState.Site: FailureSite.TearDown } when result is not null && result == lastFinishedResult
+                    => CarryFixtureOutcome(
+                        testCaseResult,
+                        AppendOneTimeTearDownFailure(testCaseResult.Detail, fixtureResult),
+                        fixtureResult),
+                _ => testCaseResult,
+            };
         }
     }
+
+    private static TestCaseResult CarryFixtureOutcome(
+        TestCaseResult testCaseResult, Detail? detail, ITestResult fixtureResult)
+        => new(
+            testCaseResult.Id,
+            testCaseResult.EntityName,
+            testCaseResult.Status,
+            detail,
+            [.. testCaseResult.TestAttachments, .. ConvertAttachments(fixtureResult)]);
+
+    private static Detail AppendOneTimeTearDownFailure(Detail? detail, ITestResult fixtureResult)
+    {
+        var message = $"OneTimeTearDown: {fixtureResult.Message}";
+        return detail is null
+            ? new Detail(message, fixtureResult.StackTrace)
+            : new Detail($"{detail.Message}\n{message}", JoinLines(detail.StackTrace, fixtureResult.StackTrace));
+    }
+
+    private static string JoinLines(params string?[] lines)
+        => string.Join("\n", lines.Where(static x => !string.IsNullOrEmpty(x)));
+
+    private static IEnumerable<Common.Model.TestAttachment> ConvertAttachments(ITestResult result)
+        => result.TestAttachments.Select(static x => new Common.Model.TestAttachment(x.Description, x.FilePath));
 
     /// <summary>
     /// Creates the <see cref="TestCaseResult"/> of <paramref name="testCase"/>. A method named by
@@ -239,9 +292,7 @@ public sealed class TestAssemblyRunner : MarshalByRefObject
             EntityName: testCase.FullName,
             MapStatus(outcome.ResultState),
             CreateDetail(outcome),
-            [.. SelfAndDescendants(result)
-                .SelectMany(static x => x.TestAttachments)
-                .Select(static x => new Common.Model.TestAttachment(x.Description, x.FilePath))]);
+            [.. SelfAndDescendants(result).SelectMany(ConvertAttachments)]);
     }
 
     private static IEnumerable<ITestResult> SelfAndDescendants(ITestResult result)
