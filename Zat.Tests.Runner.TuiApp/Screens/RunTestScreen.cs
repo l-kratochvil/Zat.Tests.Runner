@@ -300,11 +300,11 @@ internal class RunTestScreen(
     }
 
     private static string FormatTestRunState(TestRunState testRunState)
-        => testRunState switch
+        => $"{Resources.TestRunState_Label.EscapeMarkup()}: " + testRunState switch
         {
-            TestRunState.Running => Resources.TestRunState_Running.EscapeMarkup(),
+            TestRunState.Running => $"[green]{Resources.TestRunState_Running.EscapeMarkup()}[/]",
             TestRunState.Stopping => $"[yellow]{Resources.TestRunState_Stopping.EscapeMarkup()}[/]",
-            TestRunState.Stopped => Resources.TestRunState_Stopped.EscapeMarkup(),
+            TestRunState.Stopped => $"[orange1]{Resources.TestRunState_Stopped.EscapeMarkup()}[/]",
             _ => throw new ArgumentOutOfRangeException(nameof(testRunState)),
         };
 

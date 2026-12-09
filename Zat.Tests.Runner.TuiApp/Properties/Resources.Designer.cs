@@ -898,6 +898,15 @@ namespace Zat.Tests.Runner.TuiApp.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Status.
+        /// </summary>
+        public static string TestRunState_Label {
+            get {
+                return ResourceManager.GetString("TestRunState_Label", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Running.
         /// </summary>
         public static string TestRunState_Running {
@@ -907,20 +916,20 @@ namespace Zat.Tests.Runner.TuiApp.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Stopping….
-        /// </summary>
-        public static string TestRunState_Stopping {
-            get {
-                return ResourceManager.GetString("TestRunState_Stopping", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Stopped.
         /// </summary>
         public static string TestRunState_Stopped {
             get {
                 return ResourceManager.GetString("TestRunState_Stopped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Stopping….
+        /// </summary>
+        public static string TestRunState_Stopping {
+            get {
+                return ResourceManager.GetString("TestRunState_Stopping", resourceCulture);
             }
         }
         

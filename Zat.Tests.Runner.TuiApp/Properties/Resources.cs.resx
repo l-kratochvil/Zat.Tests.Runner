@@ -165,6 +165,9 @@
   <data name="Settings_CommandText" xml:space="preserve">
     <value>Nastavení</value>
   </data>
+  <data name="TestRunState_Label" xml:space="preserve">
+    <value>Stav</value>
+  </data>
   <data name="TestRunState_Running" xml:space="preserve">
     <value>Běží</value>
   </data>

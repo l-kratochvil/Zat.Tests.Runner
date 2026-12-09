@@ -1,3 +1,5 @@
+using System.Text;
+
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -6,6 +8,10 @@ using Zat.Tests.Runner.Common.Net.Application;
 using Zat.Tests.Runner.Common.Net.Application.DependencyInjection;
 using Zat.Tests.Runner.TuiApp;
 using Zat.Tests.Runner.TuiApp.Application.DependencyInjection;
+
+// The console's OEM code page best-fits characters it lacks, e.g. '·' and '…' to BEL in code page 852, so the
+// console would beep on every redraw. Set before Spectre.Console reads the encoding.
+System.Console.OutputEncoding = Encoding.UTF8;
 
 AppConfiguration.UseDevelopmentWhenDebugConfig();
 
