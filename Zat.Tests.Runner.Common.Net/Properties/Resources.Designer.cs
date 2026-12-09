@@ -29,7 +29,7 @@ namespace Zat.Tests.Runner.Common.Net.Properties {
         private static global::System.Globalization.CultureInfo resourceCulture;
         
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
-        internal Resources() {
+        public Resources() {
         }
         
         /// <summary>
@@ -151,7 +151,7 @@ namespace Zat.Tests.Runner.Common.Net.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to No sub-run finished..
+        ///   Looks up a localized string similar to No sub-run finished.
         /// </summary>
         public static string EmailResult_NoSubRunResults {
             get {
@@ -223,7 +223,7 @@ namespace Zat.Tests.Runner.Common.Net.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Zat.Tests.Runner: {0}/{1} test cases passed.
+        ///   Looks up a localized string similar to Test completed - summary: {0}/{1} test cases passed.
         /// </summary>
         public static string EmailResult_Subject_Format {
             get {
@@ -421,7 +421,7 @@ namespace Zat.Tests.Runner.Common.Net.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test run started..
+        ///   Looks up a localized string similar to Test run started.
         /// </summary>
         public static string TestRun_Started {
             get {
@@ -430,7 +430,7 @@ namespace Zat.Tests.Runner.Common.Net.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test run stopped..
+        ///   Looks up a localized string similar to Test run stopped.
         /// </summary>
         public static string TestRun_Stopped {
             get {
@@ -439,7 +439,7 @@ namespace Zat.Tests.Runner.Common.Net.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test run stopping..
+        ///   Looks up a localized string similar to Test run stopping.
         /// </summary>
         public static string TestRun_Stopping {
             get {
@@ -448,8 +448,7 @@ namespace Zat.Tests.Runner.Common.Net.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The test run did not start: the test assembly {0} changed and no longer holds these selected tests:
-        ///{1}.
+        ///   Looks up a localized string similar to The test run did not start: the test assembly {0} changed and no longer holds these selected tests: {1}.
         /// </summary>
         public static string TestRun_TestEntitiesMissing_Format {
             get {

@@ -37,15 +37,28 @@ internal class TestSuitesSelectionScreen(
                     prompt.AddChoiceGroup(testsuite, testsuite.TestFixtures);
                 }
 
-                testRunConfigStore
-                    .SelectedTestEntities
-                    .ForEach(entity => prompt.Select(entity));
+                var selectedTestEntities = testRunConfigStore.SelectedTestEntities.ToArray();
+                selectedTestEntities.ForEach(entity => prompt.Select(entity));
 
                 return ShowPromptAsync(
                     prompt,
-                    selectedTestSuites =>
+                    selectedEntities =>
                     {
-                        testRunConfigStore.SelectedTestEntities = [..selectedTestSuites];
+                        // Test cases are not offered here, so those selected are kept unless their test fixture is selected as a whole.
+                        var coveredTestCases = testSuites
+                            .SelectMany(testSuite => testSuite.TestFixtures)
+                            .Where(testFixture => selectedEntities.Contains(testFixture, TestEntityEqualityComparer))
+                            .SelectMany(testFixture => testFixture.TestCases)
+                            .ToArray();
+
+                        testRunConfigStore.SelectedTestEntities =
+                        [
+                            .. selectedEntities,
+                            .. selectedTestEntities
+                                .OfType<TestCaseEntity>()
+                                .Where(testCase => !coveredTestCases.Contains(testCase, TestEntityEqualityComparer)),
+                        ];
+
                         return new RenderOutput();
                     },
                     ct);

@@ -77,6 +77,7 @@ public class NUnitTestRunnerProxyTests
                 nameof(NUnitTestAssembly.Net481.TestCaseFixture.AttachingTest),
                 nameof(NUnitTestAssembly.Net481.TestCaseFixture.UseConfigurationFileTest),
                 nameof(NUnitTestAssembly.Net481.TestCaseFixture.UseTestRunnerBridgeTest),
+                nameof(NUnitTestAssembly.Net481.TestCaseFixture.LongRunningTest),
             ]));
 
         var nestedTestSuite = result.Single(x => x.Name == nameof(NUnitTestAssembly.Net481.Nested));

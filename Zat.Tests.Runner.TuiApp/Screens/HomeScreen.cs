@@ -30,6 +30,8 @@ internal sealed class HomeScreen(
     RunTestScreen runTestScreen)
     : ScreenBase(homeScreen, exitScreen, settingsScreen)
 {
+    private const int MaxDisplayedTestEntities = 10;
+
     private Choice<IScreen>? lastSelectedChoice;
 
     /// <inheritdoc/>
@@ -72,22 +74,9 @@ internal sealed class HomeScreen(
             },
             Info = () =>
             {
-                var testFixtures = testRunConfigStore
-                    .SelectedTestEntities.OfType<TestFixtureEntity>().ToArray();
-                var testCases = testRunConfigStore
-                    .SelectedTestEntities.OfType<TestCaseEntity>().ToArray();
-
-                TestEntity[] testEntities = [];
-
-                if (testFixtures.Length != 0)
-                {
-                    testEntities = testFixtures;
-                }
-                else if (testCases is { Length: > 0 and < 10 })
-                {
-                    testEntities = testCases;
-                }
-
+                var testEntities = testRunConfigStore.SelectedTestEntities
+                    .OrderBy(testEntity => testEntity is TestCaseEntity)
+                    .ToArray();
                 var anyTestEntities = testEntities.Length != 0;
 
                 Write(new Rule("INFO").LeftJustified());
@@ -100,11 +89,16 @@ internal sealed class HomeScreen(
                 {
                     MarkupLine($"[bold]# {Resources.SelectedEntitiesCount}: [yellow]{testEntities.Length}[/][/]");
                     MarkupLine($"[bold]# {Resources.SelectedEntities}:[/]");
-                }
 
-                foreach (var testEntity in testEntities)
-                {
-                    MarkupLine($"  [yellow]{(testEntity as TestCaseEntity)?.Id ?? testEntity.Name}[/]");
+                    foreach (var testEntity in testEntities.Take(MaxDisplayedTestEntities))
+                    {
+                        MarkupLine($"  [yellow]{((testEntity as TestCaseEntity)?.Id ?? testEntity.Name).EscapeMarkup()}[/]");
+                    }
+
+                    if (testEntities.Length > MaxDisplayedTestEntities)
+                    {
+                        MarkupLine("  [yellow]...[/]");
+                    }
                 }
 
                 WriteLine();

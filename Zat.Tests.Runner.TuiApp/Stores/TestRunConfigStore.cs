@@ -18,7 +18,9 @@ internal class TestRunConfigStore
     private readonly AppStateStore appStateStore;
     private readonly IExploredTestAssemblyStore exploredTestAssemblyStore;
 
-    public TestRunConfigStore(AppStateStore appStateStore, IExploredTestAssemblyStore exploredTestAssemblyStore)
+    public TestRunConfigStore(
+        AppStateStore appStateStore,
+        IExploredTestAssemblyStore exploredTestAssemblyStore)
     {
         this.appStateStore = appStateStore;
         this.exploredTestAssemblyStore = exploredTestAssemblyStore;

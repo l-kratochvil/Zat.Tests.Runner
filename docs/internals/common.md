@@ -26,8 +26,8 @@ first argument. The proxy connects as the client and serves `INUnitTestRunnerPro
 StreamJsonRpc. A proxy is launched only for as long as it is needed, one for discovery and one for
 each sub-run, and ending the connection kills its whole process tree. Running each sub-run in its own
 proxy process starts static and native/COM state in the test assembly clean every time, and a stuck
-test case can't outlive the sub-run: a stopped test run that doesn't give in within a few seconds is
-ended by ending its connection. The build copies the proxy into the application's output directory
+test case can't outlive the sub-run: a stopped test run is ended at once by ending its connection,
+since NUnit can't abort a test case that is running. The build copies the proxy into the application's output directory
 (the Exchange targets in `Directory.Build.*`) so the application can launch it; a missing proxy
 stops the application at start-up.
 

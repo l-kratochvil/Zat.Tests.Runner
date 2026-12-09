@@ -130,9 +130,10 @@ internal class TestCasesSelectionScreen(
                         {
                             testRunConfigStore.SelectedTestEntities =
                             [
-                                .. selectedTestEntities
-                                    .Where(entity => !shownEntities.Contains(entity, TestEntityEqualityComparer))
-                                    .Union(selectedTestCases, TestEntityEqualityComparer)
+                                .. selectedTestEntities.Where(
+                                    entity => !shownEntities.Contains(entity, TestEntityEqualityComparer)),
+                                .. testFixtures.SelectMany(
+                                    testFixture => ToSelectedTestEntities(testFixture, selectedTestCases)),
                             ];
 
                             return RenderOutput.Default;
@@ -140,5 +141,22 @@ internal class TestCasesSelectionScreen(
                         ct);
                 },
             };
+
+        /// <summary>
+        /// A test fixture with all its test cases selected stays selected as a whole, so the selection keeps
+        /// its shape rather than breaking into single test cases.
+        /// </summary>
+        private static IEnumerable<TestEntity> ToSelectedTestEntities(
+            TestFixtureEntity testFixture,
+            IEnumerable<TestEntity> selectedTestCases)
+        {
+            var selectedTestFixtureTestCases = testFixture.TestCases
+                .Where(testCase => selectedTestCases.Contains(testCase, TestEntityEqualityComparer))
+                .ToArray();
+
+            return selectedTestFixtureTestCases.Length == testFixture.TestCases.Length
+                ? [testFixture]
+                : selectedTestFixtureTestCases;
+        }
     }
 }

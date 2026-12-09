@@ -1,5 +1,6 @@
 namespace Zat.Tests.Runner.Common.Net.Tests.Services;
 
+using System.Diagnostics;
 using System.Reflection;
 
 using DevKit.Core.Extensions.Types;
@@ -36,6 +37,11 @@ public class TestRunnerEngineTests
 
     private const string BridgeTestCasePath =
         TestCaseFixturePath + "." + nameof(NUnitTestAssembly.Net481.TestCaseFixture.UseTestRunnerBridgeTest);
+
+    private const string ProxyProcessName = "Zat.Tests.Runner.NUnitTestRunnerProxy";
+
+    // Bounds how long a test waits for a stopped test run, so a stop that hangs fails the test instead of the suite.
+    private static readonly TimeSpan StopWaitLimit = TimeSpan.FromSeconds(15);
 
     private static readonly string TestAssemblyDllPath = Path.Combine(
         Assembly.GetExecutingAssembly().GetAssemblyDirectoryPath(),
@@ -430,7 +436,7 @@ public class TestRunnerEngineTests
         // When:
         var results = await unit
             .RunTestAsync([CreateApplicationTestEntity()], CreateConfig(resultHandlerMock.Object))
-            .WaitAsync(TestRunnerEngine.StopTimeout * 3);
+            .WaitAsync(StopWaitLimit);
 
         // Then:
         using (Assert.EnterMultipleScope())
@@ -439,6 +445,75 @@ public class TestRunnerEngineTests
             resultHandlerMock.Verify(x => x.HandleSubRunResult(It.IsAny<TestResult>()), Times.Never);
             Assert.That(unit.State, Is.EqualTo(TestRunState.Stopped));
             proxyConnectionMock.Verify(x => x.DisposeAsync(), Times.Once);
+        }
+    }
+
+    [Test]
+    public async Task StopTestRun__WhenCalledWhileTestCaseRuns__ThenShouldEndTestRunPromptlyWithoutProxyLeft()
+    {
+        // Given:
+        var startedFilePath = Path.Combine(
+            Path.GetDirectoryName(TestAssemblyDllPath)!,
+            NUnitTestAssembly.Net481.TestCaseFixture.LongRunningTestStartedFileName);
+        File.Delete(startedFilePath);
+
+        // The proxy inherits the variable, so the test case holds the test run until it is stopped.
+        Environment.SetEnvironmentVariable(NUnitTestAssembly.Net481.TestCaseFixture.LongRunningTestHoldVariableName, "1");
+        try
+        {
+            var unit = CreateUnit();
+            var testRun = unit.RunTestAsync([CreateLongRunningTestEntity()], CreateConfig());
+
+            var startDeadline = Stopwatch.StartNew();
+            while (!File.Exists(startedFilePath))
+            {
+                Assert.That(testRun.IsCompleted, Is.False, "The test run ended before the test case started.");
+                Assert.That(startDeadline.Elapsed, Is.LessThan(TimeSpan.FromSeconds(30)), "The test case did not start.");
+                await Task.Delay(50);
+            }
+
+            // The test case wrote the id of the process running it, i.e. of the proxy of its sub-run.
+            using var proxyProcess = await GetTestCaseProcessAsync(startedFilePath);
+            Assert.That(proxyProcess.ProcessName, Is.EqualTo(ProxyProcessName));
+
+            // When:
+            var stopwatch = Stopwatch.StartNew();
+            unit.StopTestRun();
+            await testRun.WaitAsync(StopWaitLimit);
+            stopwatch.Stop();
+
+            // Then:
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1)));
+                Assert.That(proxyProcess.HasExited, Is.True, "The proxy running the test case was not ended.");
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(NUnitTestAssembly.Net481.TestCaseFixture.LongRunningTestHoldVariableName, null);
+            File.Delete(startedFilePath);
+        }
+
+        // The file may be seen before the test case finished writing it.
+        static async Task<Process> GetTestCaseProcessAsync(string startedFilePath)
+        {
+            while (true)
+            {
+                try
+                {
+                    if (int.TryParse(await File.ReadAllTextAsync(startedFilePath), out var processId))
+                    {
+                        return Process.GetProcessById(processId);
+                    }
+                }
+                catch (IOException)
+                {
+                    // Still being written.
+                }
+
+                await Task.Delay(50);
+            }
         }
     }
 
@@ -581,6 +656,12 @@ public class TestRunnerEngineTests
             TestType.Application,
             name: nameof(NUnitTestAssembly.Net481.TestCaseFixture.PassingTest),
             executionPath: PassingTestCasePath);
+
+    private static TestEntity CreateLongRunningTestEntity()
+        => new(
+            TestType.Application,
+            name: nameof(NUnitTestAssembly.Net481.TestCaseFixture.LongRunningTest),
+            executionPath: TestCaseFixturePath + "." + nameof(NUnitTestAssembly.Net481.TestCaseFixture.LongRunningTest));
 
     private static TestEntity CreateRuntimeTestEntity()
         => new(

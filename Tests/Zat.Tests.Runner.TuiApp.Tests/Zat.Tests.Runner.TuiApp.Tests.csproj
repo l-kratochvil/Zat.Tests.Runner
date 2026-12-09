@@ -7,6 +7,11 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\Zat.Tests.Runner.TuiApp\Zat.Tests.Runner.TuiApp.csproj" />
+		<ProjectReference Include="..\..\Zat.Tests.Runner.Common.Net\Zat.Tests.Runner.Common.Net.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <PackageReference Include="Spectre.Console.Testing" Version="0.57.2" />
 	</ItemGroup>
 
 </Project>

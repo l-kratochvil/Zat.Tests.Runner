@@ -25,12 +25,6 @@ public class TestRunnerEngine(
     TimeProvider timeProvider)
     : ITestRunnerEngine
 {
-    /// <summary>
-    /// How long a stopped test run waits for the proxy to give in. Then the engine stops waiting and ends the
-    /// connection, which kills the proxy server along with whatever the test cases started.
-    /// </summary>
-    internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
-
     // Every change of State happens under this lock, so a check and the change it allows can't interleave with
     // another one, and StateChanged reports the changes in the order they happened.
     private readonly Lock stateLock = new();
@@ -117,9 +111,9 @@ public class TestRunnerEngine(
                 TestSuiteEntity[] testTree;
                 await using (var discoveryConnection = await nunitTestRunnerProxyConnector.ConnectAsync(runCts.Token))
                 {
-                    testTree = await WaitUnlessAbandonedAsync(
-                        discoveryConnection.Proxy.DiscoverTestsAsync(config.TestAssemblyDllPath, runCts.Token),
-                        runCts.Token);
+                    testTree = await discoveryConnection.Proxy
+                        .DiscoverTestsAsync(config.TestAssemblyDllPath, runCts.Token)
+                        .WaitAsync(runCts.Token);
                 }
 
                 // The test assembly may have changed since the test run entities were discovered from it. NUnit
@@ -246,24 +240,6 @@ public class TestRunnerEngine(
         ];
     }
 
-    /// <summary>
-    /// Awaits <paramref name="task"/>, but no longer than <see cref="StopTimeout"/> after
-    /// <paramref name="stopToken"/> was cancelled.
-    /// </summary>
-    /// <remarks>
-    /// The proxy learns about the stop from the token it was handed. This only limits how long it gets to comply.
-    /// </remarks>
-    /// <exception cref="OperationCanceledException">The proxy did not give in to the stop in time.</exception>
-    private static async Task<T> WaitUnlessAbandonedAsync<T>(Task<T> task, CancellationToken stopToken)
-    {
-        using var abandonCts = new CancellationTokenSource();
-
-        // ReSharper disable once AccessToDisposedClosure
-        await using var stopRegistration = stopToken.Register(() => abandonCts.CancelAfter(StopTimeout));
-
-        return await task.WaitAsync(abandonCts.Token);
-    }
-
     private void OnStopRequested()
     {
         lock (this.stateLock)
@@ -293,12 +269,11 @@ public class TestRunnerEngine(
             // clean and ending the connection kills the sub-run's whole process tree without unloading the AppDomain.
             await using var proxyConnection = await nunitTestRunnerProxyConnector.ConnectAsync(cancellationToken);
 
-            proxyTestResult = await WaitUnlessAbandonedAsync(
-                proxyConnection.Proxy.RunTestsAsync(
-                    config.TestAssemblyDllPath,
-                    subRun.TestEntities,
-                    cancellationToken),
-                cancellationToken);
+            // A stop doesn't wait for the proxy: NUnit can't abort a test case running on its worker thread, so
+            // the connection is ended at once, which kills the proxy with whatever the test case started.
+            proxyTestResult = await proxyConnection.Proxy
+                .RunTestsAsync(config.TestAssemblyDllPath, subRun.TestEntities, cancellationToken)
+                .WaitAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

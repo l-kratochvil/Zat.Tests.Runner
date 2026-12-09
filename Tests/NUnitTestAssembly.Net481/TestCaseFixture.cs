@@ -18,6 +18,8 @@ public class TestCaseFixture : TestCaseFixtureBase
     public const string ExpectedTestedRuntimeVersion = "1.2.3";
     public const string NoHwAssemblyMarker = "NONE";
     public const string ConfigurationValueKey = "TestCaseFixture.Value";
+    public const string LongRunningTestStartedFileName = "long-running-test.started";
+    public const string LongRunningTestHoldVariableName = "NUnitTestAssembly_LongRunningTest_Hold";
 
     /// <summary>
     /// Reads a value from the test assembly configuration file.
@@ -39,6 +41,27 @@ public class TestCaseFixture : TestCaseFixtureBase
 
         Assert.That(testConfig.TestedRuntimeVersion, Is.EqualTo(ExpectedTestedRuntimeVersion));
         Assert.Pass(testConfig.TestedHwAssemblyType?.ToString() ?? NoHwAssemblyMarker);
+    }
+
+    /// <summary>
+    /// Runs until the test run is stopped, when <see cref="LongRunningTestHoldVariableName"/> is set; otherwise it
+    /// passes at once, so a test running every test case isn't held up. Once it holds, it writes the id of the
+    /// process running it to <see cref="LongRunningTestStartedFileName"/>, so a test can stop the test run while it
+    /// does and check that process ended.
+    /// </summary>
+    [Test]
+    [Explicit("Runs until the test run is stopped.")]
+    public void LongRunningTest()
+    {
+        if (Environment.GetEnvironmentVariable(LongRunningTestHoldVariableName) is null)
+        {
+            return;
+        }
+
+        File.WriteAllText(
+            Path.Combine(TestContext.CurrentContext.WorkDirectory, LongRunningTestStartedFileName),
+            System.Diagnostics.Process.GetCurrentProcess().Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Thread.Sleep(TimeSpan.FromMinutes(5));
     }
 
     private static class StaticBridgeTestConfig
