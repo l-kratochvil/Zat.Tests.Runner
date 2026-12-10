@@ -26,6 +26,19 @@
 		<ProjectReference Include="..\Zat.Z2xxTests.Common\Zat.Z2xxTests.Common.csproj" />
 	</ItemGroup>
 
+	<!-- AppSettings -->
+	<ItemGroup>
+		<Content Update="appsettings.Development.json" Condition="'$(Configuration)' == 'Release'">
+			<CopyToOutputDirectory>Never</CopyToOutputDirectory>
+			<CopyToPublishDirectory>Never</CopyToPublishDirectory>
+		</Content>
+
+		<Content Update="appsettings.Production.json" Condition="'$(Configuration)' == 'Debug'">
+			<CopyToOutputDirectory>Never</CopyToOutputDirectory>
+			<CopyToPublishDirectory>Never</CopyToPublishDirectory>
+		</Content>
+	</ItemGroup>
+
 	<Target Name="RestoreTypeScriptTooling" BeforeTargets="CompileTypeScript" Condition="!Exists('$(MSBuildProjectDirectory)\node_modules\.bin\tsc.cmd')">
 		<Exec Command="npm install" WorkingDirectory="$(MSBuildProjectDirectory)" />
 	</Target>
