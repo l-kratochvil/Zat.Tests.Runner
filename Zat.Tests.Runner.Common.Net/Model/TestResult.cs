@@ -28,11 +28,21 @@ public record TestResult(
         TestStatus.Error,
         TestStatus.Invalid,
         TestStatus.Inconclusive,
+        TestStatus.Unknown,
         TestStatus.Warning,
         TestStatus.Skipped,
         TestStatus.Ignored,
         TestStatus.Explicit,
-        TestStatus.Unknown,
+    ];
+
+    /// <summary>
+    /// The statuses of entities that were not run, ignored by <see cref="OverallStatus"/> once any test case has run.
+    /// </summary>
+    private static readonly TestStatus[] NotRunStatuses =
+    [
+        TestStatus.Skipped,
+        TestStatus.Ignored,
+        TestStatus.Explicit,
     ];
 
     private TestStatus? overallStatus;
@@ -45,7 +55,7 @@ public record TestResult(
 
     /// <summary>
     /// Gets the overall status of the test result, taking the statuses of test suites and test fixtures into account
-    /// as well as the statuses of test cases.
+    /// as well as the statuses of test cases. Entities that were not run count only when no test case has run.
     /// </summary>
     public TestStatus OverallStatus
         => this.overallStatus ??= this.GetOverallStatus();
@@ -215,6 +225,11 @@ public record TestResult(
             .. this.TestFixtureResults.Select(x => x.Status),
             .. this.TestCaseResults.Select(x => x.Status),
         ];
+
+        if (this.TestCaseResults.Any(x => !NotRunStatuses.Contains(x.Status)))
+        {
+            statuses = [.. statuses.Except(NotRunStatuses)];
+        }
 
         return statuses.All(x => x is TestStatus.Passed)
             ? TestStatus.Passed
